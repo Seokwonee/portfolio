@@ -1,0 +1,9 @@
+# Python 3.11 에서 검증한 버전 (2026-10-06)
+numpy==2.4.4
+pandas==3.0.2
+lightgbm==4.6.0
+scikit-learn==1.8.0
+openpyxl==3.1.5
+joblib==1.5.3
+ortools==9.15.6755
+matplotlib==3.10.9

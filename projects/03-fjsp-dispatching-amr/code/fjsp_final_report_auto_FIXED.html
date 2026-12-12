@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Retro Factory V4.7: Complex Routing & Tight Due</title>
+    <style>
+        body {
+            background-color: #1e272e; color: #d2dae2; display: flex; flex-direction: column;
+            align-items: center; font-family: 'Courier New', Courier, monospace;
+            margin: 0; padding: 10px 0; touch-action: manipulation; user-select: none;
+        }
+        #game-wrapper { width: 100%; max-width: 500px; display: flex; flex-direction: column; gap: 10px; }
+        .panel { background-color: #2f3640; border: 3px solid #718093; border-radius: 8px; padding: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.5); }
+        .header { display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 14px; }
+        .stat-box { display: flex; flex-direction: column; align-items: center; }
+        .stat-val { font-size: 18px; color: #0fb9b1; }
+        .stat-val.score { color: #f7b731; }
+        .stat-val.time { color: #fc5c65; }
+        
+        .speed-controls { display: flex; gap: 3px; }
+        .btn-speed {
+            background: #1e272e; color: #d2dae2; border: 2px solid #718093;
+            border-radius: 4px; padding: 4px 6px; cursor: pointer; font-weight: bold; font-family: inherit; font-size: 12px;
+        }
+        .btn-speed.active { background: #0fb9b1; color: #fff; border-color: #0fb9b1; }
+
+        #canvas-wrapper { position: relative; }
+        canvas { background-color: #353b48; border: 4px solid #718093; border-radius: 8px; display: block; margin: 0 auto; max-width: 100%; }
+
+        .overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(30, 39, 46, 0.95); display: flex; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 20; border-radius: 8px;
+        }
+        .overlay h2 { color: #0fb9b1; margin-bottom: 5px; text-align: center; }
+        .box-content { background: #2f3640; border: 2px dashed #718093; padding: 15px; border-radius: 8px; margin-bottom: 20px; width: 80%; }
+        .item-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 14px; }
+        
+        .seed-input {
+            background: #1e272e; color: #fbc531; border: 1px solid #718093; border-radius: 4px;
+            padding: 4px 8px; width: 80px; font-family: inherit; font-weight: bold; text-align: right;
+        }
+
+        /* Terminal */
+        #terminal-panel {
+            background-color: #2f3640; border: 3px solid #fbc531; border-radius: 8px; padding: 10px;
+            min-height: 150px; max-height: 200px; overflow-y: auto; display: flex; flex-direction: column;
+            transition: border-color 0.3s;
+        }
+        #terminal-panel.paused { border-color: #fc5c65; }
+        #terminal-title { color: #fbc531; margin: 0 0 10px 0; font-size: 16px; border-bottom: 2px dashed #718093; padding-bottom: 5px; display: flex; justify-content: space-between; }
+        .terminal-empty { color: #a4b0be; text-align: center; margin-top: 20px; font-style: italic; }
+
+        .job-card { background: #1e272e; border: 2px solid #718093; border-radius: 6px; padding: 10px; margin-bottom: 8px; cursor: pointer; transition: transform 0.1s, border-color 0.1s; }
+        .job-card:active { transform: scale(0.98); }
+        .job-card:hover { border-color: #0fb9b1; }
+        .job-header { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 5px; }
+        .job-details { font-size: 13px; color: #a4b0be; display: flex; justify-content: space-between; gap: 10px; }
+        .highlight { color: #fbc531; font-weight: bold; }
+        .danger { color: #fc5c65; font-weight: bold; }
+
+        .btn-action {
+            padding: 12px 20px; background-color: #0fb9b1; color: #fff; border: none;
+            border-radius: 5px; font-size: 16px; font-weight: bold; font-family: inherit; cursor: pointer;
+            box-shadow: 0 4px 0 #0a7d77; margin-top: 10px;
+        }
+        .btn-action:active { transform: translateY(4px); box-shadow: 0 0 0 #0a7d77; }
+        .btn-restart { width: 100%; margin-top: 0; }
+
+        .control-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; align-items: center; }
+        .control-grid label { color:#d2dae2; font-size: 13px; }
+        .select-input {
+            background: #1e272e; color: #fbc531; border: 1px solid #718093; border-radius: 4px;
+            padding: 4px 8px; width: 100%; font-family: inherit; font-weight: bold;
+        }
+        .wide-row { grid-column: 1 / span 2; }
+        .mini-note { font-size: 11px; color:#a4b0be; line-height:1.35; margin-top: 6px; }
+        .btn-secondary {
+            padding: 9px 12px; background-color:#576574; color:#fff; border:none; border-radius:5px;
+            font-size:13px; font-weight:bold; font-family:inherit; cursor:pointer; box-shadow:0 3px 0 #2f3542;
+        }
+        .recommended-card { border-color:#2ed573 !important; box-shadow:0 0 8px rgba(46,213,115,0.55); }
+        .recommend-badge { color:#2ed573; font-size:11px; font-weight:bold; margin-left:6px; }
+        #experiment-log {
+            background:#1e272e; border:1px solid #718093; border-radius:6px; padding:8px;
+            max-height:90px; overflow-y:auto; font-size:11px; color:#d2dae2; margin-top:8px;
+        }
+        .log-good { color:#2ed573; }
+        .log-warn { color:#fbc531; }
+
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <div class="panel header">
+        <div class="stat-box"><span>SCORE</span><span class="stat-val score" id="score-disp">0</span></div>
+        <div class="stat-box"><span>LEFT</span><span class="stat-val" id="left-disp">20/20</span></div>
+        <div class="stat-box"><span>TIME</span><span class="stat-val time" id="time-disp">0s</span></div>
+        
+        <div class="speed-controls">
+            <button class="btn-speed" id="btn-spd-0.5" onclick="setSpeed(0.5)">0.5x</button>
+            <button class="btn-speed active" id="btn-spd-1" onclick="setSpeed(1)">1x</button>
+            <button class="btn-speed" id="btn-spd-2" onclick="setSpeed(2)">2x</button>
+            <button class="btn-speed" id="btn-spd-5" onclick="setSpeed(5)">5x</button>
+        </div>
+    </div>
+
+    <div id="canvas-wrapper">
+        <canvas id="gameCanvas" width="480" height="480"></canvas>
+        <div id="start-overlay" class="overlay">
+            <h2>🏭 FACTORY SETUP</h2>
+            <div class="box-content">
+                <div class="control-grid">
+                    <label>Env. Seed</label>
+                    <input type="number" id="seed-input" value="777" class="seed-input">
+                    <label>AMR Count</label>
+                    <input type="number" id="amr-input" value="11" min="1" max="15" class="seed-input">
+                    <label>Mode</label>
+                    <select id="mode-select" class="select-input">
+                        <option value="auto" selected>완전자동 실행</option>
+                        <option value="assist">추천 표시 + 수동 클릭</option>
+                        <option value="manual">완전 수동</option>
+                    </select>
+                    <label>Strategy</label>
+                    <select id="strategy-select" class="select-input">
+                        <option value="report" selected>보고서 최종안: ScoreSlack10 + 병목보정</option>
+                        <option value="ss10">ScoreSlack10_RPT</option>
+                        <option value="ss8">ScoreSlack8_RPT</option>
+                        <option value="maxpro">제품우선: Max→Pro→Ultra</option>
+                        <option value="maxultra">제품우선: Max→Ultra→Pro</option>
+                        <option value="edd">EDD: Due 작은 순</option>
+                        <option value="spt">SPT: 현재 Req 짧은 순</option>
+                    </select>
+                    <label>Repeat Runs</label>
+                    <input type="number" id="repeat-input" value="1" min="1" max="30" class="seed-input">
+                    <label class="wide-row">Batch Seeds <span style="color:#a4b0be;">(선택, 쉼표구분)</span></label>
+                    <input class="wide-row select-input" id="seed-list-input" value="111,333,555,777,999" placeholder="예: 101,202,303,777">
+                </div>
+                <div class="mini-note">
+                    단일 실행은 아래 START 버튼만 누르면 됩니다. 반복/다중 seed 실험은 RUN BATCH를 눌렀을 때만 실행되며,
+                    게임 종료 후 자동으로 다시 시작되지 않습니다.
+                </div>
+                <hr style="border-color:#718093; border-style:dashed; margin: 10px 0;">
+                <div id="overview-content"></div>
+                <div id="experiment-log">실험 로그: 아직 실행 전</div>
+            </div>
+            <div style="display:flex; gap:8px;">
+                <button class="btn-action" onclick="startSingleRun()">START 1 RUN 🎵</button>
+                <button class="btn-secondary" onclick="startBatchRuns()">RUN BATCH</button>
+            </div>
+        </div>
+        <div id="gameover-overlay" class="overlay" style="display:none;">
+            <h2>🛑 PRODUCTION COMPLETE</h2>
+            <div class="box-content" id="score-content"></div>
+            <button class="btn-action" onclick="showStartScreen()">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <div id="terminal-panel">
+        <h3 id="terminal-title"><span>⚙️ TERMINAL: STANDBY</span></h3>
+        <div id="job-list"><div class="terminal-empty">System running... No manual input required.</div></div>
+    </div>
+    
+    <button class="btn-action btn-restart" onclick="showStartScreen()">REBOOT SYSTEM</button>
+</div>
+
+<script>
+    // --- Audio System ---
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    let audioCtx, bgmInterval;
+
+    function initAudio() {
+        if (!audioCtx) audioCtx = new AudioContext();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        startBGM();
+    }
+
+    function playTone(freq, type, duration, vol = 0.1) {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        osc.type = type; 
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gainNode.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+        osc.connect(gainNode); gainNode.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function startBGM() {
+        if (bgmInterval) clearInterval(bgmInterval);
+        const notes = [220, 0, 261, 0, 329, 0, 261, 0];
+        let step = 0;
+        bgmInterval = setInterval(() => {
+            if(!isPaused && isStarted && !isGameOver) {
+                let note = notes[step % notes.length];
+                if (note > 0) playTone(note, 'triangle', 0.15, 0.05);
+                step++;
+            }
+        }, 250);
+    }
+
+    function playSFX(type) {
+        if(type === 'click') playTone(800, 'square', 0.1, 0.1);
+        if(type === 'alert') { playTone(400, 'sawtooth', 0.2, 0.15); setTimeout(()=>playTone(600, 'sawtooth', 0.2, 0.15), 100); }
+        if(type === 'done') { playTone(523.25, 'square', 0.1, 0.1); setTimeout(()=>playTone(659.25, 'square', 0.1, 0.1), 100); setTimeout(()=>playTone(783.99, 'square', 0.2, 0.1), 200); }
+        if(type === 'gameover') { playTone(300, 'sawtooth', 0.5, 0.2); setTimeout(()=>playTone(200, 'sawtooth', 0.8, 0.2), 400); }
+    }
+
+    // --- Seeded RNG System ---
+    let currentSeed = 777;
+    function seededRandom() {
+        let t = currentSeed += 0x6D2B79F5;
+        t = Math.imul(t ^ t >>> 15, t | 1);
+        t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    }
+
+    // --- Game Variables & Configurations ---
+    const canvas = document.getElementById('gameCanvas'); const ctx = canvas.getContext('2d');
+    const TOTAL_JOBS = 20; const GRID_SIZE = 12; const TILE_SIZE = canvas.width / GRID_SIZE;
+    
+    let gameSpeedMultiplier = 1; let isPaused = false; let isStarted = false; let isGameOver = false;
+
+    // 5가지 제품 타입과 복잡한 공정 순서 (Ultra는 A공정 2회 방문)
+    const PRODUCTS = {
+        Lite:  { seq: ['A', 'C', 'D'], score: 100, pTime: { A: [4, 6, 8, 12], C: [6], D: [5, 8, 11] } },
+        Basic: { seq: ['B', 'D', 'A'], score: 150, pTime: { B: [7, 12], D: [6, 9, 13], A: [5, 7, 10, 14] } },
+        Pro:   { seq: ['C', 'A', 'B', 'D'], score: 250, pTime: { C: [8], A: [6, 8, 12, 16], B: [8, 14], D: [8, 12, 16] } },
+        Max:   { seq: ['D', 'B', 'C', 'A'], score: 350, pTime: { D: [8, 12, 18], B: [10, 16], C: [10], A: [7, 10, 14, 18] } },
+        Ultra: { seq: ['A', 'B', 'C', 'D', 'A'], score: 500, pTime: { A: [8, 12, 16, 22], B: [12, 18], C: [12], D: [10, 15, 20] } }
+    };
+    
+    const TYPE_COLORS = {
+        Lite: '#4bcffa', Basic: '#2ed573', Pro: '#fbc531', Max: '#ff4757', Ultra: '#9c88ff'
+    };
+    
+    const QUEUE_POS = { A: {x:1, y:1}, B: {x:10, y:1}, C: {x:1, y:10}, D: {x:10, y:10} };
+    const EXIT_POS = {x: 5, y: 11};
+    const CHARGERS = [{x: 0, y: 0}, {x: 11, y: 0}, {x: 0, y: 11}, {x: 11, y: 11}];
+
+    let mapLayout = [];
+    let machines = [], walls = [], queues = {}, amrs = [], jobs = [];
+    let score = 0, gameTime = 0, completedCount = 0;
+    let pendingDecisions = [], activeDecisionMachine = null;
+    let lastTickTime = 0, animationId;
+    let initialSeedValue = 777;
+    let configuredAmrCount = 8;
+    let currentStrategy = 'report';
+    let currentMode = 'auto';
+    let batchActive = false;
+    let batchQueue = [];
+    let batchResults = [];
+    let batchBest = null;
+
+    // --- Core Systems ---
+    function setSpeed(speed) {
+        playSFX('click'); gameSpeedMultiplier = speed;
+        document.querySelectorAll('.btn-speed').forEach(b => b.classList.remove('active'));
+        document.getElementById(`btn-spd-${speed}`).classList.add('active');
+    }
+
+    function showStartScreen() {
+        cancelAnimationFrame(animationId);
+        document.getElementById('start-overlay').style.display = 'flex';
+        document.getElementById('gameover-overlay').style.display = 'none';
+        document.getElementById('terminal-panel').classList.remove('paused');
+        document.getElementById('overview-content').innerHTML = `<div class="terminal-empty">Ready to generate environment...</div>`;
+        renderTerminalStandby(); drawGridOnly();
+    }
+
+    function calculateTightDue(spec) {
+        let expectedPTime = 0;
+        // 각 공정의 평균 소요시간 합산
+        spec.seq.forEach(proc => {
+            let times = spec.pTime[proc];
+            let avg = times.reduce((a,b) => a + b, 0) / times.length;
+            expectedPTime += avg;
+        });
+        // 1스텝당 평균 이동/대기 시간 약 15초 산정
+        let expectedTTime = spec.seq.length * 15; 
+        let baseDue = expectedPTime + expectedTTime;
+        
+        // 아주 타이트하게 1.15배수 적용 후, -10% ~ +15% 랜덤 편차 부여
+        let variance = 0.9 + (seededRandom() * 0.25);
+        return Math.round((baseDue * 1.15) * variance);
+    }
+
+    function generateAndStart() {
+        let seedVal = parseInt(document.getElementById('seed-input').value);
+        currentSeed = isNaN(seedVal) ? 777 : seedVal;
+        
+        let amrCountInput = parseInt(document.getElementById('amr-input').value);
+        let maxAMRs = isNaN(amrCountInput) ? 11 : Math.max(1, Math.min(amrCountInput, 15));
+
+        // [FIX] 실제 입력/드롭다운 값을 실행 상태 변수에 반영해야
+        // 결과 화면, CSV, 자동 선택 로직이 사용자가 설정한 조건과 일치한다.
+        initialSeedValue = currentSeed;
+        configuredAmrCount = maxAMRs;
+        currentMode = document.getElementById('mode-select')?.value || 'auto';
+        currentStrategy = document.getElementById('strategy-select')?.value || 'report';
+        
+        score = 0; gameTime = 0; completedCount = 0;
+        isGameOver = false; isStarted = true; isPaused = false;
+        pendingDecisions = []; activeDecisionMachine = null;
+        
+        machines = [
+            { id: 'A1', type: 'A', mIdx: 0, x: 2, y: 2, status: 'idle', job: null, progress: 0, maxProgress: 0 },
+            { id: 'A2', type: 'A', mIdx: 1, x: 2, y: 4, status: 'idle', job: null, progress: 0, maxProgress: 0 },
+            { id: 'A3', type: 'A', mIdx: 2, x: 2, y: 6, status: 'idle', job: null, progress: 0, maxProgress: 0 },
+            { id: 'A4', type: 'A', mIdx: 3, x: 2, y: 8, status: 'idle', job: null, progress: 0, maxProgress: 0 },
+            { id: 'B1', type: 'B', mIdx: 0, x: 9, y: 2, status: 'idle', job: null, progress: 0, maxProgress: 0 },
+            { id: 'B2', type: 'B', mIdx: 1, x: 9, y: 4, status: 'idle', job: null, progress: 0, maxProgress: 0 },
+            { id: 'C1', type: 'C', mIdx: 0, x: 5, y: 5, status: 'idle', job: null, progress: 0, maxProgress: 0 },
+            { id: 'D1', type: 'D', mIdx: 0, x: 9, y: 6, status: 'idle', job: null, progress: 0, maxProgress: 0 },
+            { id: 'D2', type: 'D', mIdx: 1, x: 9, y: 8, status: 'idle', job: null, progress: 0, maxProgress: 0 },
+            { id: 'D3', type: 'D', mIdx: 2, x: 7, y: 8, status: 'idle', job: null, progress: 0, maxProgress: 0 }
+        ];
+
+        walls = [
+            {x:4, y:2}, {x:5, y:2}, {x:6, y:2}, {x:7, y:2},
+            {x:4, y:8}, {x:5, y:8},
+            {x:7, y:4}, {x:7, y:5}, {x:7, y:6}
+        ];
+
+        mapLayout = Array(12).fill().map(() => Array(12).fill(0));
+        machines.forEach(m => mapLayout[m.y][m.x] = 1);
+        walls.forEach(w => mapLayout[w.y][w.x] = 1);
+
+        let emptyCells = [];
+        for(let y=0; y<GRID_SIZE; y++) {
+            for(let x=0; x<GRID_SIZE; x++) {
+                if(mapLayout[y][x] === 0 && !(x===EXIT_POS.x && y===EXIT_POS.y) && !CHARGERS.some(c=>c.x===x&&c.y===y)) {
+                    emptyCells.push({x, y});
+                }
+            }
+        }
+        
+        for (let i = emptyCells.length - 1; i > 0; i--) {
+            const j = Math.floor(seededRandom() * (i + 1));
+            [emptyCells[i], emptyCells[j]] = [emptyCells[j], emptyCells[i]];
+        }
+
+        amrs = [];
+        for(let i=0; i<maxAMRs; i++) {
+            let cell = emptyCells[i];
+            amrs.push({ 
+                id: i+1, x: cell.x, y: cell.y, path: [], status: 'idle', job: null, 
+                stuckTicks: 0, ghostTimer: 0, battery: 100 
+            });
+        }
+
+        queues = { A: [], B: [], C: [], D: [] }; jobs = [];
+        const types = Object.keys(PRODUCTS);
+        let typeCounts = { Lite: 0, Basic: 0, Pro: 0, Max: 0, Ultra: 0 }; 
+        
+        for(let i=1; i<=TOTAL_JOBS; i++) {
+            let type = types[Math.floor(seededRandom() * types.length)];
+            typeCounts[type]++; 
+            let spec = PRODUCTS[type];
+            let tightDue = calculateTightDue(spec);
+            
+            let job = { id: i, type: type, seq: spec.seq, step: 0, dueDate: tightDue, status: 'queue', loc: QUEUE_POS[spec.seq[0]] };
+            jobs.push(job); queues[spec.seq[0]].push(job);
+        }
+
+        // Overview 생성
+        let overviewHtml = `<div class="item-row"><span>Total Jobs:</span> <span class="highlight">${TOTAL_JOBS}</span></div>
+                            <div class="item-row"><span>Active AMRs:</span> <span class="highlight">${maxAMRs} Units</span></div>
+                            <div class="item-row"><span>Mode:</span> <span class="highlight">${getModeLabel(currentMode)}</span></div>
+                            <div class="item-row"><span>Strategy:</span> <span class="highlight">${getStrategyLabel(currentStrategy)}</span></div>
+                            <hr style="border-color:#718093; border-style:dashed; margin: 10px 0;">`;
+        for (let t in typeCounts) {
+            if(typeCounts[t] > 0) {
+                overviewHtml += `<div class="item-row"><span style="color:${TYPE_COLORS[t]}; font-weight:bold;">■ ${t}:</span> <span>${typeCounts[t]}</span></div>`;
+            }
+        }
+        document.getElementById('overview-content').innerHTML = overviewHtml;
+
+        updateUI();
+        initAudio();
+        document.getElementById('start-overlay').style.display = 'none';
+        lastTickTime = performance.now();
+        gameLoop(performance.now());
+    }
+
+    function aStar(startX, startY, endX, endY, dynamicObstacles = []) {
+        let openList = []; let closedSet = new Set();
+        let startNode = { x: Math.round(startX), y: Math.round(startY), g: 0, h: 0, parent: null };
+        startNode.h = Math.abs(startNode.x - endX) + Math.abs(startNode.y - endY); startNode.f = startNode.g + startNode.h;
+        openList.push(startNode);
+
+        while(openList.length > 0) {
+            openList.sort((a,b) => a.f - b.f); let current = openList.shift();
+            if (current.x === endX && current.y === endY) {
+                let path = []; let curr = current;
+                while(curr.parent) { path.push({x: curr.x, y: curr.y}); curr = curr.parent; }
+                return path.reverse();
+            }
+            closedSet.add(`${current.x},${current.y}`);
+            let neighbors = [{x: current.x, y: current.y-1}, {x: current.x, y: current.y+1}, {x: current.x-1, y: current.y}, {x: current.x+1, y: current.y}];
+            for(let n of neighbors) {
+                if (n.x < 0 || n.x >= GRID_SIZE || n.y < 0 || n.y >= GRID_SIZE) continue;
+                if (mapLayout[n.y][n.x] === 1 && !(n.x === endX && n.y === endY)) continue; 
+                if (dynamicObstacles.some(o => o.x === n.x && o.y === n.y) && !(n.x === endX && n.y === endY)) continue;
+                if (closedSet.has(`${n.x},${n.y}`)) continue;
+
+                let g = current.g + 1; let h = Math.abs(n.x - endX) + Math.abs(n.y - endY); let f = g + h;
+                let existing = openList.find(o => o.x === n.x && o.y === n.y);
+                if (existing) { if (g < existing.g) { existing.g = g; existing.f = f; existing.parent = current; } } 
+                else { openList.push({x: n.x, y: n.y, g: g, h: h, f: f, parent: current}); }
+            }
+        }
+        return [];
+    }
+
+    function gameLoop(timestamp) {
+        if (isStarted && !isGameOver && !isPaused) {
+            let tickInterval = 1000 / gameSpeedMultiplier;
+            if (timestamp - lastTickTime > tickInterval) { gameTick(); lastTickTime = timestamp; }
+            updateAMRs();
+        }
+        drawCanvas();
+        if (!isPaused && pendingDecisions.length > 0 && !activeDecisionMachine) showTerminal(pendingDecisions.shift());
+        animationId = requestAnimationFrame(gameLoop);
+    }
+
+    function gameTick() {
+        gameTime++;
+        jobs.forEach(j => { if (j.status !== 'done') j.dueDate--; });
+        
+        machines.forEach(m => {
+            if (m.status === 'working' && m.job) {
+                m.progress--;
+                if (m.progress <= 0) {
+                    let job = m.job;
+                    m.status = 'idle'; m.job = null;
+                    job.step++; job.status = 'waiting_amr'; job.loc = { x: m.x, y: m.y };
+                    
+                    if (job.step >= job.seq.length) {
+                        job.target = { x: EXIT_POS.x, y: EXIT_POS.y, type: 'exit' };
+                    } else {
+                        let nextType = job.seq[job.step];
+                        job.target = { x: QUEUE_POS[nextType].x, y: QUEUE_POS[nextType].y, type: 'queue', qType: nextType };
+                    }
+                }
+            }
+        });
+        
+        machines.forEach(m => { if (m.status === 'idle' && queues[m.type].length > 0) { if (!pendingDecisions.includes(m) && m !== activeDecisionMachine) pendingDecisions.push(m); } });
+        checkGameOver(); updateUI();
+    }
+
+    function updateAMRs() {
+        jobs.filter(j => j.status === 'waiting_amr').forEach(j => { 
+            if (!amrs.some(a => a.job === j)) {
+                let idleAMR = amrs.find(a => a.status === 'idle' && a.battery >= 40);
+                if (idleAMR) {
+                    idleAMR.status = 'moving_to_pickup'; idleAMR.job = j;
+                    idleAMR.path = aStar(Math.round(idleAMR.x), Math.round(idleAMR.y), j.loc.x, j.loc.y); 
+                    if (idleAMR.path.length === 0) idleAMR.path = [{x: j.loc.x, y: j.loc.y}];
+                    j.status = 'moving';
+                }
+            }
+        });
+        
+        const baseSpeed = 0.05 * gameSpeedMultiplier; 
+        
+        amrs.forEach(amr => {
+            if (amr.status === 'charging') {
+                amr.battery += 0.2 * gameSpeedMultiplier; 
+                if (amr.battery >= 100) {
+                    amr.battery = 100;
+                    amr.status = 'idle';
+                }
+                return; 
+            } else {
+                let drain = (amr.status === 'idle') ? 0.005 : 0.02; 
+                amr.battery -= drain * gameSpeedMultiplier;
+                if (amr.battery < 0) amr.battery = 0;
+            }
+
+            if (amr.status === 'idle' && amr.battery < 40) {
+                amr.status = 'moving_to_charge';
+                let nearest = CHARGERS.map(c => ({c, d: Math.abs(c.x - amr.x) + Math.abs(c.y - amr.y)})).sort((a,b)=>a.d - b.d)[0].c;
+                amr.path = aStar(Math.round(amr.x), Math.round(amr.y), nearest.x, nearest.y);
+                if(amr.path.length === 0) amr.path = [{x: nearest.x, y: nearest.y}];
+            }
+
+            if (amr.status === 'idle') {
+                amr.stuckTicks = 0; amr.ghostTimer = 0;
+                return;
+            }
+
+            if (amr.path.length === 0) {
+                if (amr.status === 'moving_to_pickup') {
+                    amr.status = 'moving_to_dropoff'; 
+                    amr.path = aStar(Math.round(amr.x), Math.round(amr.y), amr.job.target.x, amr.job.target.y);
+                    if (amr.path.length === 0) amr.path = [{x: amr.job.target.x, y: amr.job.target.y}];
+                } 
+                else if (amr.status === 'moving_to_dropoff') {
+                    let job = amr.job; amr.job = null; amr.status = 'idle';
+                    job.loc = { x: amr.x, y: amr.y };
+                    
+                    if (job.target.type === 'machine') {
+                        job.status = 'working';
+                        let m = machines.find(mx => mx.id === job.target.mId);
+                        m.status = 'working';
+                        let pTime = PRODUCTS[job.type].pTime[m.type][m.mIdx];
+                        m.progress = pTime; m.maxProgress = pTime;
+                    } 
+                    else if (job.target.type === 'queue') {
+                        job.status = 'queue'; queues[job.target.qType].push(job);
+                        machines.forEach(m => { 
+                            if (m.type === job.target.qType && m.status === 'idle' && !pendingDecisions.includes(m)) pendingDecisions.push(m); 
+                        });
+                        if (activeDecisionMachine) refreshTerminalList();
+                    } 
+                    else if (job.target.type === 'exit') {
+                        job.status = 'done'; completedCount++;
+                        let penalty = job.dueDate < 0 ? Math.abs(job.dueDate) * 5 : 0;
+                        score += Math.max(0, PRODUCTS[job.type].score - penalty);
+                        playSFX('done');
+                    }
+                    updateUI(); 
+                }
+                else if (amr.status === 'moving_to_charge') {
+                    amr.status = 'charging';
+                }
+                return;
+            }
+
+            amr.lastX = amr.lastX !== undefined ? amr.lastX : amr.x;
+            amr.lastY = amr.lastY !== undefined ? amr.lastY : amr.y;
+            
+            if (Math.abs(amr.x - amr.lastX) < 0.001 && Math.abs(amr.y - amr.lastY) < 0.001) {
+                amr.stuckTicks++;
+            } else {
+                amr.stuckTicks = 0;
+            }
+            amr.lastX = amr.x; amr.lastY = amr.y;
+
+            if (amr.stuckTicks > 30) {
+                amr.ghostTimer = 60; amr.stuckTicks = 0; 
+            }
+            
+            let isGhostMode = false;
+            if (amr.ghostTimer > 0) { isGhostMode = true; amr.ghostTimer--; }
+
+            let nextNode = amr.path[0];
+            let collisionRisk = false; let dynamicObstacles = [];
+            
+            if (!isGhostMode) {
+                for (let other of amrs) {
+                    if (other === amr) continue;
+                    let oGridX = Math.round(other.x); let oGridY = Math.round(other.y);
+                    let oNextX = other.path.length > 0 ? other.path[0].x : oGridX; 
+                    let oNextY = other.path.length > 0 ? other.path[0].y : oGridY;
+                    
+                    if ((oGridX === nextNode.x && oGridY === nextNode.y) || (oNextX === nextNode.x && oNextY === nextNode.y) ||
+                        (oNextX === Math.round(amr.x) && oNextY === Math.round(amr.y) && oGridX === nextNode.x && oGridY === nextNode.y)) {
+                        collisionRisk = true; 
+                        dynamicObstacles.push({x: oGridX, y: oGridY}); dynamicObstacles.push({x: oNextX, y: oNextY});
+                    }
+                }
+            }
+
+            if (collisionRisk) {
+                let targetX = amr.path[amr.path.length-1].x; let targetY = amr.path[amr.path.length-1].y;
+                let newPath = aStar(Math.round(amr.x), Math.round(amr.y), targetX, targetY, dynamicObstacles);
+                if (newPath.length > 0) { amr.path = newPath; nextNode = amr.path[0]; } else { return; }
+            }
+
+            let actualSpeed = amr.battery <= 0 ? baseSpeed * 0.3 : baseSpeed;
+
+            let dx = nextNode.x - amr.x; let dy = nextNode.y - amr.y; 
+            
+            if (Math.abs(dx) > 0.001) { amr.x += Math.sign(dx) * Math.min(Math.abs(dx), actualSpeed); amr.y = Math.round(amr.y); } 
+            else if (Math.abs(dy) > 0.001) { amr.y += Math.sign(dy) * Math.min(Math.abs(dy), actualSpeed); amr.x = Math.round(amr.x); } 
+            else { amr.x = nextNode.x; amr.y = nextNode.y; amr.path.shift(); }
+        });
+    }
+
+    // --- Terminal UI ---
+    function renderTerminalStandby() {
+        document.getElementById('terminal-title').innerHTML = `<span>⚙️ TERMINAL: STANDBY</span>`;
+        document.getElementById('job-list').innerHTML = `<div class="terminal-empty">System running... No manual input required.</div>`;
+    }
+
+    function showTerminal(machine) {
+        activeDecisionMachine = machine;
+        if (currentMode === 'auto') {
+            let idx = chooseJobIndex(machine);
+            if (idx < 0) { closeTerminal(); return; }
+            assignJobToMachine(idx);
+            return;
+        }
+
+        isPaused = true;
+        document.getElementById('terminal-panel').classList.add('paused'); playSFX('alert');
+        document.getElementById('terminal-title').innerHTML = `
+            <span>⚠️ AWAITING COMMAND: [ ${machine.id} ]</span>
+            <span class="danger blink" style="animation: blinker 1s linear infinite;">(GAME PAUSED)</span>
+        `;
+        refreshTerminalList();
+    }
+
+    function refreshTerminalList() {
+        if (!activeDecisionMachine) return;
+        let machine = activeDecisionMachine; let q = queues[machine.type];
+        if (q.length === 0) { closeTerminal(); return; }
+
+        let listHtml = '';
+        let recommendedIndex = currentMode === 'assist' ? chooseJobIndex(machine) : -1;
+        q.forEach((job, index) => {
+            let spec = PRODUCTS[job.type]; 
+            let timeReq = spec.pTime[machine.type][machine.mIdx];
+            let isLate = job.dueDate <= timeReq; 
+            
+            // [수정] 이후 남은 모든 공정 순서대로 출력 로직
+            let remainingSteps = job.seq.slice(job.step + 1);
+            let nextStepStr = remainingSteps.length > 0 ? remainingSteps.join('➔') + '➔OUT' : 'OUT';
+            
+            listHtml += `
+                <div class="job-card ${index === recommendedIndex ? 'recommended-card' : ''}" onclick="assignJobToMachine(${index})">
+                    <div class="job-header">
+                        <span style="color:${TYPE_COLORS[job.type]}">[${job.type}] Job #${job.id}${index === recommendedIndex ? '<span class="recommend-badge">✅ 추천</span>' : ''}</span>
+                        <span class="${isLate ? 'danger' : ''}">Due: ${job.dueDate}s</span>
+                    </div>
+                    <div class="job-details">
+                        <span style="white-space: nowrap;">⏱ Req: <span class="highlight">${timeReq}s</span></span>
+                        <span style="text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${nextStepStr}">➡️ ${nextStepStr}</span>
+                    </div>
+                </div>
+            `;
+        });
+        document.getElementById('job-list').innerHTML = listHtml;
+    }
+
+    function assignJobToMachine(jobIndex) {
+        let machine = activeDecisionMachine;
+        playSFX('click');
+        let job = queues[machine.type].splice(jobIndex, 1)[0]; 
+        machine.status = 'waiting_part'; machine.job = job;
+        job.status = 'waiting_amr'; job.target = { x: machine.x, y: machine.y, type: 'machine', mId: machine.id };
+        closeTerminal();
+    }
+
+    function closeTerminal() {
+        activeDecisionMachine = null; isPaused = false;
+        document.getElementById('terminal-panel').classList.remove('paused');
+        renderTerminalStandby(); lastTickTime = performance.now();
+        machines.forEach(m => { if (m.status === 'idle' && queues[m.type].length > 0 && !pendingDecisions.includes(m)) pendingDecisions.push(m); });
+    }
+
+    function checkGameOver() { 
+        if (completedCount >= TOTAL_JOBS) {
+            isGameOver = true; playSFX('gameover');
+            let result = { seed: initialSeedValue, amr: configuredAmrCount, strategy: getStrategyLabel(currentStrategy), mode: getModeLabel(currentMode), score, time: gameTime };
+            document.getElementById('score-content').innerHTML = `
+                <div style="text-align:center; margin-bottom:15px;">
+                    <h3 style="color:#2ed573; margin:0;">FINAL SCORE: ${score}</h3>
+                    <span style="font-size:12px; color:#a4b0be;">Seed: ${initialSeedValue} | AMR: ${configuredAmrCount} | Time: ${gameTime}s</span><br>
+                    <span style="font-size:12px; color:#a4b0be;">Mode: ${getModeLabel(currentMode)} | Strategy: ${getStrategyLabel(currentStrategy)}</span>
+                </div>
+            `;
+            document.getElementById('gameover-overlay').style.display = 'flex';
+            recordExperimentResult(result);
+            if (batchActive) setTimeout(runNextBatchItem, 250);
+        }
+    }
+
+    function updateUI() {
+        document.getElementById('score-disp').innerText = score;
+        document.getElementById('left-disp').innerText = `${TOTAL_JOBS - completedCount}/${TOTAL_JOBS}`;
+        document.getElementById('time-disp').innerText = `${gameTime}s`;
+    }
+
+    function drawGridOnly() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for(let y=0; y<GRID_SIZE; y++){
+            for(let x=0; x<GRID_SIZE; x++){
+                ctx.fillStyle = '#2f3542'; ctx.strokeStyle = '#353b48'; 
+                ctx.strokeRect(x*TILE_SIZE, y*TILE_SIZE, TILE_SIZE, TILE_SIZE);
+            }
+        }
+    }
+
+    function drawCanvas() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        drawGridOnly();
+        
+        ctx.fillStyle = 'rgba(0, 168, 255, 0.2)';
+        ctx.strokeStyle = '#00a8ff'; ctx.lineWidth = 2;
+        CHARGERS.forEach(c => {
+            let px = c.x * TILE_SIZE; let py = c.y * TILE_SIZE;
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+            ctx.strokeRect(px, py, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = '#00a8ff'; ctx.font = 'bold 12px Arial';
+            ctx.fillText("CHG", px + 8, py + 25);
+            ctx.fillStyle = 'rgba(0, 168, 255, 0.2)'; 
+        });
+
+        ctx.fillStyle = '#576574';
+        walls.forEach(w => {
+            let px = w.x * TILE_SIZE; let py = w.y * TILE_SIZE;
+            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+            ctx.strokeStyle = '#222f3e'; ctx.lineWidth = 2;
+            ctx.strokeRect(px, py, TILE_SIZE, TILE_SIZE);
+            ctx.beginPath();
+            ctx.moveTo(px, py + TILE_SIZE/2); ctx.lineTo(px + TILE_SIZE, py + TILE_SIZE/2);
+            ctx.stroke();
+        });
+
+        ctx.fillStyle = '#2ed573'; ctx.fillRect(EXIT_POS.x*TILE_SIZE, EXIT_POS.y*TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        ctx.fillStyle = '#fff'; ctx.font = '12px Arial'; ctx.fillText("OUT", EXIT_POS.x*TILE_SIZE + 5, EXIT_POS.y*TILE_SIZE + 25);
+
+        for (let type in QUEUE_POS) {
+            let pos = QUEUE_POS[type];
+            ctx.fillStyle = 'rgba(251, 197, 49, 0.2)'; ctx.fillRect(pos.x*TILE_SIZE, pos.y*TILE_SIZE, TILE_SIZE, TILE_SIZE);
+            ctx.strokeStyle = '#fbc531'; ctx.setLineDash([4, 2]); ctx.strokeRect(pos.x*TILE_SIZE, pos.y*TILE_SIZE, TILE_SIZE, TILE_SIZE);
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#fbc531'; ctx.font = 'bold 16px Courier New'; ctx.fillText(`${type}-Q`, pos.x*TILE_SIZE, pos.y*TILE_SIZE - 5);
+            
+            let count = queues[type].length;
+            if (count > 0) {
+                ctx.fillStyle = '#ff4757'; ctx.beginPath(); ctx.arc(pos.x*TILE_SIZE + TILE_SIZE/2, pos.y*TILE_SIZE + TILE_SIZE/2, 12, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = 'white'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center';
+                ctx.fillText(count, pos.x*TILE_SIZE + TILE_SIZE/2, pos.y*TILE_SIZE + TILE_SIZE/2 + 4); ctx.textAlign = 'left';
+            }
+        }
+
+        machines.forEach(m => {
+            let px = m.x * TILE_SIZE; let py = m.y * TILE_SIZE;
+            if (activeDecisionMachine === m) { ctx.shadowColor = '#fc5c65'; ctx.shadowBlur = 15; }
+            ctx.fillStyle = '#747d8c'; ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE); ctx.shadowBlur = 0;
+            ctx.fillStyle = '#57606f'; ctx.fillRect(px+5, py+5, TILE_SIZE-10, TILE_SIZE-10);
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 14px Arial'; ctx.fillText(m.id, px + 10, py + 20);
+
+            if (m.status === 'working') {
+                ctx.fillStyle = '#2ed573'; ctx.beginPath(); ctx.arc(px + TILE_SIZE - 10, py + 10, 4, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#2f3542'; ctx.fillRect(px + 4, py + TILE_SIZE - 10, TILE_SIZE - 8, 6);
+                ctx.fillStyle = '#0fb9b1'; ctx.fillRect(px + 4, py + TILE_SIZE - 10, (TILE_SIZE - 8) * (1 - (m.progress / m.maxProgress)), 6);
+            } else if (m.status === 'waiting_part') {
+                ctx.fillStyle = '#fbc531'; ctx.beginPath(); ctx.arc(px + TILE_SIZE - 10, py + 10, 4, 0, Math.PI*2); ctx.fill();
+            } else {
+                ctx.fillStyle = '#ff4757'; ctx.beginPath(); ctx.arc(px + TILE_SIZE - 10, py + 10, 4, 0, Math.PI*2); ctx.fill();
+            }
+        });
+
+        amrs.forEach(amr => {
+            let px = amr.x * TILE_SIZE; let py = amr.y * TILE_SIZE;
+            
+            if (amr.ghostTimer > 0) ctx.globalAlpha = 0.4;
+
+            if (amr.path.length > 0) {
+                ctx.beginPath(); ctx.moveTo(px + TILE_SIZE/2, py + TILE_SIZE/2);
+                amr.path.forEach(p => { ctx.lineTo(p.x*TILE_SIZE + TILE_SIZE/2, p.y*TILE_SIZE + TILE_SIZE/2); });
+                ctx.strokeStyle = 'rgba(255, 165, 2, 0.4)'; ctx.lineWidth = 2; ctx.stroke();
+            }
+            
+            ctx.fillStyle = amr.status === 'charging' ? '#00a8ff' : '#ffa502'; 
+            ctx.fillRect(px + 8, py + 8, TILE_SIZE - 16, TILE_SIZE - 16);
+            ctx.fillStyle = '#2f3542'; ctx.fillRect(px + 12, py + 12, TILE_SIZE - 24, TILE_SIZE - 24);
+            
+            if (amr.job) {
+                ctx.fillStyle = TYPE_COLORS[amr.job.type];
+                ctx.fillRect(px + 14, py + 14, TILE_SIZE - 28, TILE_SIZE - 28);
+            }
+
+            let batColor = '#6ab04c'; 
+            if (amr.battery <= 40) batColor = '#f0932b'; 
+            if (amr.battery <= 10) batColor = '#eb4d4b'; 
+
+            ctx.fillStyle = '#1e272e'; ctx.fillRect(px + 8, py + 4, TILE_SIZE - 16, 3); 
+            ctx.fillStyle = batColor; ctx.fillRect(px + 8, py + 4, (TILE_SIZE - 16) * (amr.battery / 100), 3); 
+
+            ctx.globalAlpha = 1.0; 
+        });
+
+        if (isPaused && !isGameOver) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.4)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+    }
+
+
+    // --- Report-grade Auto Dispatch Helpers ---
+    function getStrategyLabel(v) {
+        const labels = {
+            report: '보고서 최종안: ScoreSlack10 + 병목보정',
+            ss10: 'ScoreSlack10_RPT',
+            ss8: 'ScoreSlack8_RPT',
+            maxpro: '제품우선 Max→Pro→Ultra',
+            maxultra: '제품우선 Max→Ultra→Pro',
+            edd: 'EDD',
+            spt: 'SPT'
+        };
+        return labels[v] || v;
+    }
+
+    function getModeLabel(v) {
+        const labels = { auto: '완전자동', assist: '추천표시', manual: '수동' };
+        return labels[v] || v;
+    }
+
+    function startSingleRun() {
+        batchActive = false;
+        batchQueue = [];
+        document.getElementById('experiment-log').innerHTML = '단일 실행 시작...';
+        generateAndStart();
+    }
+
+    function parseSeedList() {
+        const raw = (document.getElementById('seed-list-input')?.value || document.getElementById('seed-input').value || '777');
+        return raw.split(',')
+            .map(s => parseInt(s.trim()))
+            .filter(n => !Number.isNaN(n));
+    }
+
+    function startBatchRuns() {
+        const seeds = parseSeedList();
+        const repeat = Math.max(1, Math.min(30, parseInt(document.getElementById('repeat-input').value) || 1));
+        batchQueue = [];
+        batchResults = [];
+        batchBest = null;
+        for (const seed of seeds) {
+            for (let r = 1; r <= repeat; r++) batchQueue.push({seed, run: r});
+        }
+        batchActive = true;
+        document.getElementById('experiment-log').innerHTML = `배치 실행 시작: ${batchQueue.length}회 예정`;
+        runNextBatchItem();
+    }
+
+    function runNextBatchItem() {
+        if (!batchActive) return;
+        if (batchQueue.length === 0) {
+            batchActive = false;
+            summarizeBatch();
+            return;
+        }
+        const item = batchQueue.shift();
+        document.getElementById('seed-input').value = item.seed;
+        showStartScreen();
+        setTimeout(() => generateAndStart(), 50);
+    }
+
+    function recordExperimentResult(result) {
+        if (batchActive) {
+            batchResults.push(result);
+            if (!batchBest || result.score > batchBest.score) batchBest = result;
+            const log = document.getElementById('experiment-log');
+            if (log) {
+                log.innerHTML = `최근: Seed ${result.seed}, AMR ${result.amr}, ${result.score}점, ${result.time}s<br>` +
+                                `<span class="log-good">현재 최고: ${batchBest.score}점 / Seed ${batchBest.seed} / AMR ${batchBest.amr} / ${batchBest.time}s</span><br>` +
+                                `<span class="log-warn">남은 실행: ${batchQueue.length}회</span>`;
+            }
+        } else {
+            const log = document.getElementById('experiment-log');
+            if (log) log.innerHTML = `단일 실행 결과: <span class="log-good">${result.score}점</span>, ${result.time}s, Seed ${result.seed}, AMR ${result.amr}`;
+        }
+    }
+
+    function summarizeBatch() {
+        if (batchResults.length === 0) return;
+        // [FIX] 배치 완료 후 요약 로그가 보이도록 시작 화면으로 복귀한다.
+        document.getElementById('gameover-overlay').style.display = 'none';
+        document.getElementById('start-overlay').style.display = 'flex';
+        const avgScore = Math.round(batchResults.reduce((a,b)=>a+b.score,0) / batchResults.length);
+        const avgTime = Math.round(batchResults.reduce((a,b)=>a+b.time,0) / batchResults.length);
+        const rows = batchResults.map(r => `${r.seed},${r.amr},"${r.strategy}",${r.score},${r.time}`).join('\\n');
+        const csv = `seed,amr,strategy,score,time\\n${rows}`;
+        const log = document.getElementById('experiment-log');
+        if (log) {
+            log.innerHTML = `<span class="log-good">배치 완료</span><br>` +
+                            `평균점수: ${avgScore}, 평균시간: ${avgTime}s<br>` +
+                            `최고점수: ${batchBest.score}, Seed ${batchBest.seed}, AMR ${batchBest.amr}, Time ${batchBest.time}s<br>` +
+                            `<button class="btn-secondary" onclick="copyCsvToClipboard()">CSV 복사</button>`;
+        }
+        window.__lastExperimentCSV = csv;
+    }
+
+    function copyCsvToClipboard() {
+        if (!window.__lastExperimentCSV) return;
+        navigator.clipboard?.writeText(window.__lastExperimentCSV);
+        alert('CSV가 클립보드에 복사되었습니다.');
+    }
+
+    function minProcTime(jobType, proc) {
+        return Math.min(...PRODUCTS[jobType].pTime[proc]);
+    }
+
+    function remainingInfo(job, machine) {
+        const currentReq = PRODUCTS[job.type].pTime[machine.type][machine.mIdx];
+        const remaining = job.seq.slice(job.step + 1);
+        const futureMin = remaining.reduce((sum, proc) => sum + minProcTime(job.type, proc), 0);
+        const remainingOps = 1 + remaining.length;
+        return { currentReq, remaining, futureMin, rpt: currentReq + futureMin, remainingOps };
+    }
+
+    function expectedScore(job, e) {
+        const base = PRODUCTS[job.type].score;
+        const tardiness = Math.max(0, e - job.dueDate);
+        return Math.max(0, base - 5 * tardiness);
+    }
+
+    function productRank(type, strategy) {
+        const orders = {
+            maxpro: ['Max','Pro','Ultra','Basic','Lite'],
+            maxultra: ['Max','Ultra','Pro','Basic','Lite'],
+        };
+        const order = orders[strategy] || ['Max','Pro','Ultra','Basic','Lite'];
+        return order.indexOf(type) >= 0 ? order.indexOf(type) : 99;
+    }
+
+    function chooseJobIndex(machine) {
+        const q = queues[machine.type];
+        if (!q || q.length === 0) return -1;
+        let bestIdx = 0;
+        let bestScore = -Infinity;
+
+        q.forEach((job, idx) => {
+            const info = remainingInfo(job, machine);
+            let priority = 0;
+
+            if (currentStrategy === 'edd') {
+                priority = -job.dueDate;
+            } else if (currentStrategy === 'spt') {
+                priority = -info.currentReq;
+            } else if (currentStrategy === 'maxpro' || currentStrategy === 'maxultra') {
+                priority = 1000 - productRank(job.type, currentStrategy) * 100;
+                priority += Math.max(-50, 50 - job.dueDate) * 0.01;
+                priority += (PRODUCTS[job.type].score / Math.max(1, info.rpt)) * 0.1;
+            } else {
+                const k = currentStrategy === 'ss8' ? 8 : 10;
+                const e = info.rpt + k * info.remainingOps;
+                const es = expectedScore(job, e);
+                priority = es / Math.max(1, info.rpt);
+
+                if (currentStrategy === 'report') {
+                    // 병목 보정: C1에서는 이미 0점권 Lite보다 고득점 흐름을 우선.
+                    if (machine.type === 'C' && job.type !== 'Lite') priority += 1.2;
+                    if (machine.type === 'C' && job.type === 'Lite' && es <= 0) priority -= 5.0;
+                    // 마지막 공정 회수 보정: OUT 직전 작업은 점수 회수 효과가 크므로 약간 가산.
+                    if (info.remaining.length === 0 && es > 0) priority += 1.0;
+                    // 지연 임박 고득점 Job 보정.
+                    if (PRODUCTS[job.type].score >= 250 && (e - job.dueDate) > -10) priority += 0.8;
+                }
+            }
+
+            // Tie-breakers: higher expected score, earlier due, higher base score, lower job id.
+            const tie = (
+                expectedScore(job, info.rpt + 10 * info.remainingOps) * 0.0001
+                - job.dueDate * 0.00001
+                + PRODUCTS[job.type].score * 0.000001
+                - job.id * 0.0000001
+            );
+            const total = priority + tie;
+            if (total > bestScore) {
+                bestScore = total;
+                bestIdx = idx;
+            }
+        });
+
+        return bestIdx;
+    }
+
+    const style = document.createElement('style');
+    style.innerHTML = `@keyframes blinker { 50% { opacity: 0; } } .blink { animation: blinker 1s linear infinite; }`;
+    document.head.appendChild(style);
+
+    showStartScreen();
+</script>
+</body>
+</html>

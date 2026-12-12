@@ -1,0 +1,6 @@
+numpy>=1.24
+pandas>=2.0
+numba>=0.58      # 작업순서 속도 (없어도 돌지만 IG가 수십 배 느림)
+lxml>=4.9        # 대시보드 표 읽기 (pandas.read_html)
+requests>=2.31   # sync --fetch
+pytest>=7
