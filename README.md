@@ -48,4 +48,5 @@
 - 동국대학교 동아리연합회 사회분과장
 
 ## 연락
-- Email: `YOUR_EMAIL`
+- Email: koreaseokwonee@gmail.com
+
