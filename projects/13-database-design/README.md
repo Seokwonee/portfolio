@@ -14,6 +14,8 @@
 ---
 
 ## 1. 데이터 모델 설계
+![처음 손으로 그린 초기 ERD](db_initial_erd.jpg)
+
 ![설계](db_p2.jpg)
 - 핵심 엔티티: USER, SELLER, PRODUCT, BRAND, CATEGORY, REVIEW, DELIVERY_METHOD 등.
 - **M:N 관계 분리:** 브랜드–판매자, 상품–배송방식, 사용자–상품(팔로우·스크랩)을 관계 테이블로 분리.
@@ -45,6 +47,17 @@ SELECT CASE
 FROM rating_review
 GROUP BY rating_group;
 ```
+
+### 구현 단계별 기록 (Part III 팀 구현 산출물, R3-1 ~ R3-4)
+![Part III 범위와 흐름](dbr_p1.jpg)
+
+| R3-1. Schema 생성 | R3-2. Table 생성 |
+|---|---|
+| ![R3-1](dbr_p2.jpg) | ![R3-2](dbr_p3.jpg) |
+
+| R3-3. CSV 데이터 적재 | R3-4. Foreign Key 추가 |
+|---|---|
+| ![R3-3](dbr_p4.jpg) | ![R3-4](dbr_p5.jpg) |
 
 ## 3. 직무 연결
 - 상품·거래처·배송 방식처럼 **서로 다른 운영 데이터를 키 기준으로 연결하고 정합성을 관리**하는 경험 → 생산·SCM의 기준정보(품목·BOM·거래처) 관리와 같은 구조.
