@@ -50,7 +50,7 @@
 | # | 프로젝트 | 구분 | 기간 | 핵심 기법 | 결과 |
 |---|---|---|---|---|---|
 | 13 | [상품·판매·배송 데이터베이스 구축](projects/13-database-design/README.md) | 수업 · 5인 | 2026.05~06 | ERD, MySQL, Python ETL | 13 테이블·16 FK |
-| 14 | [세대 간 상담 자동 매칭 시스템 설계](projects/14-matching-system-design/README.md) | 수업 · 5인 | 2025.10~12 | Use Case, DFD, ERD, Function Point | 영문 보고서 31쪽 |
+| 14 | [세대 간 상담 자동 매칭 시스템 설계](projects/14-matching-system-design/README.md) | 수업 · 5인 | 2025.10~12 | Use Case, DFD, ERD, Function Point | 영문 보고서 30쪽 |
 | 15 | [건설현장 사고 리스크 안내 모듈](projects/15-construction-risk-module/README.md) | 수업 · 5인 | 2025.11~12 | EDA, 가중치 유사도 | TOP3 사례 추천 |
 
 ## 일하는 방식 (프로젝트에서 반복된 원칙)
@@ -80,7 +80,7 @@
 - 기아 AutoLand 광명 전기차 생산라인 견학 (2026.11)
 - DB김준기문화재단 대학생 기업경영 체험스쿨 — 경영 시뮬레이션 COO 역할 (2025.09)
 - KMAC 경영혁신 공모전 — 매출채권 토큰화를 통한 산업별 DSO 단축 효과 분석 (2025.10, 미입상)
-- 산업시스템공학과 R언어 스터디장 (2026.10 ~ 11) · 동국대 동아리연합회 사회분과장 (2026)
+- 산업시스템공학과 R언어 스터디장 (2026.10 ~ 11) · 동국대 동아리연합회 제42대 사회분과장 (2026.03 ~ 12)
 
 ## 연락
 - Email: koreaseokwonee@gmail.com
